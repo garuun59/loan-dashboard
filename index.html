@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Loan Management Dashboard</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary-blue: #0d6efd;
+            --bg-light: #f8f9fa;
+            --card-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+            --card-shadow-hover: 0 0.5rem 1rem rgba(0, 0, 0, 0.1);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-light);
+            color: #333;
+            padding-bottom: 3rem;
+        }
+
+
+        .login-screen{position:fixed;inset:0;z-index:2000;background:linear-gradient(135deg,#f8f9fa,#e9f2ff);display:flex;align-items:center;justify-content:center;padding:1rem}
+        .login-card{width:min(430px,100%);box-shadow:0 1rem 3rem rgba(0,0,0,.12)}
+        .login-icon{width:64px;height:64px;border-radius:18px;background:#0d6efd;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:1.8rem;margin-bottom:1rem}
+        .btn-rounded{border-radius:30px}
+        body.authenticated .login-screen{display:none}
+        .card {
+            border: none;
+            border-radius: 12px;
+            box-shadow: var(--card-shadow);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .card:hover {
+            box-shadow: var(--card-shadow-hover);
+        }
+
+        .btn-rounded {
+            border-radius: 30px;
+            padding: 0.5rem 1.5rem;
+        }
+
+        .progress {
+            height: 1.5rem;
+            border-radius: 30px;
+        }
+
+        .table-container {
+            border-radius: 12px;
+            overflow: hidden;
+            background: white;
+            box-shadow: var(--card-shadow);
+        }
+
+        .table th {
+            background-color: #fcfcfc;
+            font-weight: 600;
+            color: #666;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 0.05em;
+        }
+
+        .status-paid {
+            background-color: #e6fcf5 !important;
+        }
+
+        .status-unpaid {
+            background-color: white;
+        }
+
+        input[type="number"] {
+            border-radius: 8px;
+        }
+
+        .summary-icon {
+            font-size: 1.5rem;
+            color: var(--primary-blue);
+            opacity: 0.8;
+        }
+
+        .navbar {
+            background-color: white !important;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            margin-bottom: 2rem;
+        }
+
+        .navbar-brand {
+            font-weight: 700;
+            color: var(--primary-blue);
+        }
+
+        .section-title {
+            font-weight: 600;
+            margin-bottom: 1.5rem;
+            color: #444;
+        }
+
+        #resetBtn {
+            color: #dc3545;
+            border-color: #dc3545;
+        }
+
+        #resetBtn:hover {
+            background-color: #dc3545;
+            color: white;
+        }
+    </style>
+</head>
+
+<body>
+
+<div id="loginScreen" class="login-screen">
+  <div class="login-card card">
+    <div class="card-body p-4 p-md-5">
+      <div class="text-center mb-4">
+        <div class="login-icon"><i class="bi bi-shield-lock"></i></div>
+        <h2 class="fw-bold mb-1">Loan Dashboard</h2>
+        <p class="text-muted mb-0">Sign in to continue</p>
+      </div>
+      <div id="loginError" class="alert alert-danger d-none small"></div>
+      <form id="loginForm">
+        <div class="mb-3">
+          <label class="form-label">Username</label>
+          <input id="loginUsername" class="form-control form-control-lg" autocomplete="username" required autofocus>
+        </div>
+        <div class="mb-4">
+          <label class="form-label">Password</label>
+          <input id="loginPassword" type="password" class="form-control form-control-lg" autocomplete="current-password" required>
+        </div>
+        <button class="btn btn-primary btn-lg w-100 btn-rounded" id="loginSubmit" type="submit">
+          <i class="bi bi-box-arrow-in-right me-1"></i> Sign In
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+    <nav class="navbar navbar-expand-lg navbar-light bg-light">
+        <div class="container">
+            <span class="navbar-brand"><i class="bi bi-wallet2 me-2"></i>LOAN DASHBOARD</span>
+            <div class="d-flex align-items-center gap-2">
+                <span class="small text-muted d-none d-md-inline" id="currentUser"></span>
+                <button class="btn btn-outline-primary btn-sm btn-rounded d-none" id="usersBtn"><i class="bi bi-people me-1"></i> Users</button>
+                <button class="btn btn-outline-secondary btn-sm btn-rounded" id="exportBtn"><i class="bi bi-download me-1"></i> Export CSV</button>
+                <button class="btn btn-outline-danger btn-sm btn-rounded" id="resetBtn"><i class="bi bi-arrow-counterclockwise"></i> Reset</button>
+                <button class="btn btn-dark btn-sm btn-rounded" id="logoutBtn"><i class="bi bi-box-arrow-right me-1"></i> Logout</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <!-- Loan Configuration -->
+        <div class="card mb-4">
+            <div class="card-body p-4">
+                <h5 class="section-title"><i class="bi bi-gear me-2"></i>Loan Configuration</h5>
+                <form id="configForm" class="row g-3">
+                    <div class="col-md-3">
+                        <label class="form-label small text-muted">Base Amount ($)</label>
+                        <input type="number" class="form-control" id="baseAmount" value="5000">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small text-muted">Annual Interest Rate (%)</label>
+                        <input type="number" class="form-control" id="interestRate" step="0.01" value="5">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small text-muted">Total Amount Due ($)</label>
+                        <input type="number" class="form-control" id="totalDue" value="5250">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small text-muted">Total Months</label>
+                        <input type="number" class="form-control" id="totalMonths" value="12">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small text-muted">Monthly Payment ($)</label>
+                        <input type="number" class="form-control" id="defaultPayment" value="440">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small text-muted">Final Month Payment ($)</label>
+                        <input type="number" class="form-control" id="finalPayment" value="410">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small text-muted">Person A Contrib (%)</label>
+                        <input type="number" class="form-control" id="personAProp" step="0.01" min="0" max="100" value="50">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small text-muted">Person B Contrib (%)</label>
+                        <input type="number" class="form-control" id="personBProp" step="0.01" min="0" max="100" value="50">
+                    </div>
+                    <div class="col-12" id="propWarning" style="display:none;">
+                        <div class="alert alert-warning py-2 px-3 mb-0 small">
+                            <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                            Person A + Person B contributions total <span id="propTotal">0</span>%, not 100%.
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Summary Cards -->
+        <div class="row g-4 mb-4" id="summaryCards">
+            <div class="col-md-3">
+                <div class="card h-100">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="summary-icon me-3"><i class="bi bi-check-circle-fill"></i></div>
+                        <div>
+                            <div class="small text-muted">Total Paid</div>
+                            <h4 class="mb-0 fw-bold" id="summPaid">$0</h4>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card h-100">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="summary-icon me-3"><i class="bi bi-piggy-bank-fill"></i></div>
+                        <div>
+                            <div class="small text-muted">Remaining Balance</div>
+                            <h4 class="mb-0 fw-bold" id="summRemaining">$0</h4>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card h-100">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="summary-icon me-3"><i class="bi bi-calendar-event-fill"></i></div>
+                        <div>
+                            <div class="small text-muted">Months Completed</div>
+                            <h4 class="mb-0 fw-bold" id="summMonths">0 / 0</h4>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card h-100">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="summary-icon me-3"><i class="bi bi-graph-up-arrow"></i></div>
+                        <div>
+                            <div class="small text-muted">Progress Percentage</div>
+                            <h4 class="mb-0 fw-bold" id="summProgress">0%</h4>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chart and Progress Row -->
+        <div class="row g-4 mb-4">
+            <div class="col-md-8">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="small text-muted fw-bold">LOAN COMPLETION PROGRESS</span>
+                            <span id="progressBarText" class="small text-muted fw-bold">0%</span>
+                        </div>
+                        <div class="progress mb-4">
+                            <div id="loanProgressBar" class="progress-bar progress-bar-striped progress-bar-animated"
+                                role="progressbar" style="width: 0%" aria-valuenow="0" aria-valuemin="0"
+                                aria-valuemax="100">
+                            </div>
+                        </div>
+                        <h5 class="section-title h6 mb-3">Balance Overview</h5>
+                        <div style="height: 250px;">
+                            <canvas id="balanceChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card h-100">
+                    <div class="card-body text-center d-flex flex-column justify-content-center">
+                        <h5 class="section-title h6">Payment Status</h5>
+                        <div style="height: 200px;">
+                            <canvas id="statusChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Monthly Payment Table -->
+        <h5 class="section-title"><i class="bi bi-table me-2"></i>Payment Breakdown</h5>
+        <div class="table-container p-1">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="paymentTable">
+                    <thead>
+                        <tr>
+                            <th class="ps-3">Month</th>
+                            <th>Amount</th>
+                            <th>Person A</th>
+                            <th>Person B</th>
+                            <th>Status</th>
+                            <th>Date Paid</th>
+                            <th class="text-end pe-3">Balance</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody">
+                        <!-- Dynamic rows go here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    
+<div class="modal fade" id="usersModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-people me-2"></i>User Management</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="userAdminMessage" class="alert d-none"></div>
+        <form id="createUserForm" class="row g-2 align-items-end mb-4">
+          <div class="col-md-4"><label class="form-label">Username</label><input id="newUsername" class="form-control" pattern="[A-Za-z0-9._-]{3,50}" required></div>
+          <div class="col-md-4"><label class="form-label">Temporary password</label><input id="newPassword" type="password" class="form-control" minlength="10" required></div>
+          <div class="col-md-2"><label class="form-label">Role</label><select id="newRole" class="form-select"><option value="user">User</option><option value="admin">Admin</option></select></div>
+          <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Create User</button></div>
+        </form>
+        <div class="table-responsive">
+          <table class="table align-middle"><thead><tr><th>Username</th><th>Role</th><th>Status</th><th>Created</th><th class="text-end">Actions</th></tr></thead><tbody id="usersTableBody"></tbody></table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+
+        let csrfToken = '';
+        let currentUser = null;
+        let usersModal = null;
+
+        async function api(url, options = {}) {
+            const opts = { credentials: 'same-origin', ...options, headers: { ...(options.headers || {}) } };
+            if (opts.method && opts.method !== 'GET') opts.headers['X-CSRF-Token'] = csrfToken;
+            const res = await fetch(url, opts);
+            if (res.status === 401) {
+                document.body.classList.remove('authenticated');
+                throw new Error('SESSION_EXPIRED');
+            }
+            return res;
+        }
+
+        async function authenticate() {
+            try {
+                const res = await fetch('/api/me', { credentials: 'same-origin' });
+                if (!res.ok) throw new Error('NOT_AUTHENTICATED');
+                const data = await res.json();
+                currentUser = data.user; csrfToken = data.csrfToken;
+                document.body.classList.add('authenticated');
+                document.getElementById('currentUser').textContent = `${currentUser.username} (${currentUser.role})`;
+                document.getElementById('usersBtn').classList.toggle('d-none', currentUser.role !== 'admin');
+                return true;
+            } catch { return false; }
+        }
+
+        async function login(username, password) {
+            const res = await fetch('/api/login', {
+                method:'POST', headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({username,password}), credentials:'same-origin'
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Login failed');
+            currentUser = data.user; csrfToken = data.csrfToken;
+            document.body.classList.add('authenticated');
+            document.getElementById('currentUser').textContent = `${currentUser.username} (${currentUser.role})`;
+            document.getElementById('usersBtn').classList.toggle('d-none', currentUser.role !== 'admin');
+        }
+
+        async function logout() {
+            try { await api('/api/logout', {method:'POST'}); } catch {}
+            location.reload();
+        }
+
+        function showUserMessage(text, type='success') {
+            const el=document.getElementById('userAdminMessage');
+            el.className=`alert alert-${type}`;
+            el.textContent=text;
+        }
+
+        async function loadUsers() {
+            const res=await api('/api/users');
+            const users=await res.json();
+            const body=document.getElementById('usersTableBody');
+            body.innerHTML='';
+            users.forEach(u=>{
+                const tr=document.createElement('tr');
+                tr.innerHTML=`<td class="fw-semibold">${escapeHtml(u.username)}</td>
+                  <td><span class="badge text-bg-${u.role==='admin'?'primary':'secondary'}">${u.role}</span></td>
+                  <td><span class="badge text-bg-${u.active?'success':'warning'}">${u.active?'Active':'Disabled'}</span></td>
+                  <td class="small text-muted">${new Date(u.created_at+'Z').toLocaleString()}</td>
+                  <td class="text-end">
+                    <button class="btn btn-sm btn-outline-secondary me-1" onclick="resetUserPassword(${u.id},'${escapeJs(u.username)}')">Reset Password</button>
+                    <button class="btn btn-sm btn-outline-${u.active?'warning':'success'} me-1" onclick="toggleUser(${u.id},${u.active})">${u.active?'Disable':'Enable'}</button>
+                    ${u.id!==currentUser.id?`<button class="btn btn-sm btn-outline-danger" onclick="deleteUser(${u.id},'${escapeJs(u.username)}')">Delete</button>`:''}
+                  </td>`;
+                body.appendChild(tr);
+            });
+        }
+        function escapeHtml(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+        function escapeJs(v){return String(v).replace(/\\/g,'\\\\').replace(/'/g,"\\'");}
+        window.toggleUser=async function(id,active){
+            try{const res=await api('/api/users/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({active:!active})});const d=await res.json();if(!res.ok)throw new Error(d.error);await loadUsers();showUserMessage(d.message);}catch(e){showUserMessage(e.message,'danger');}
+        };
+        window.deleteUser=async function(id,username){
+            if(!confirm(`Delete user "${username}"? This cannot be undone.`))return;
+            try{const res=await api('/api/users/'+id,{method:'DELETE'});const d=await res.json();if(!res.ok)throw new Error(d.error);await loadUsers();showUserMessage(d.message);}catch(e){showUserMessage(e.message,'danger');}
+        };
+        window.resetUserPassword=async function(id,username){
+            const password=prompt(`Enter a new password for ${username} (minimum 10 characters):`);
+            if(password===null)return;
+            try{const res=await api('/api/users/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({password})});const d=await res.json();if(!res.ok)throw new Error(d.error);showUserMessage('Password updated. Existing sessions were revoked.');if(id===currentUser.id) setTimeout(()=>location.reload(),700);}catch(e){showUserMessage(e.message,'danger');}
+        };
+
+        // State management
+        let loanState = {
+            config: {
+                baseAmount: 5000,
+                interestRate: 5,
+                totalDue: 5250,
+                totalMonths: 12,
+                defaultPayment: 440,
+                finalPayment: 410,
+                personAProp: 50,
+                personBProp: 50
+            },
+            payments: [] // Array of { paid: boolean, date: string }
+        };
+
+        // DOM Elements
+        // DOM Elements
+        const elements = {
+            baseAmount: document.getElementById('baseAmount'),
+            interestRate: document.getElementById('interestRate'),
+            totalDue: document.getElementById('totalDue'),
+            totalMonths: document.getElementById('totalMonths'),
+            defaultPayment: document.getElementById('defaultPayment'),
+            finalPayment: document.getElementById('finalPayment'),
+            personAProp: document.getElementById('personAProp'),
+            personBProp: document.getElementById('personBProp'),
+            summPaid: document.getElementById('summPaid'),
+            summRemaining: document.getElementById('summRemaining'),
+            summMonths: document.getElementById('summMonths'),
+            summProgress: document.getElementById('summProgress'),
+            loanProgressBar: document.getElementById('loanProgressBar'),
+            progressBarText: document.getElementById('progressBarText'),
+            tableBody: document.getElementById('tableBody'),
+            resetBtn: document.getElementById('resetBtn'),
+            exportBtn: document.getElementById('exportBtn'),
+            balanceChart: document.getElementById('balanceChart'),
+            statusChart: document.getElementById('statusChart'),
+            propWarning: document.getElementById('propWarning'),
+            propTotal: document.getElementById('propTotal')
+        };
+
+        let saveDebounceTimer = null;
+        let saveErrorToastEl = null;
+
+        let balanceChart = null;
+        let statusChart = null;
+
+        // Initialize
+        async function init() {
+            const ok = await authenticate();
+            if (!ok) return;
+            await loadFromServer();
+            updateUI();
+            attachEventListeners();
+        }
+
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const errorEl=document.getElementById('loginError');
+            const btn=document.getElementById('loginSubmit');
+            errorEl.classList.add('d-none'); btn.disabled=true;
+            try {
+                await login(document.getElementById('loginUsername').value, document.getElementById('loginPassword').value);
+                await loadFromServer(); updateUI(); attachEventListeners();
+            } catch(err) {
+                errorEl.textContent=err.message; errorEl.classList.remove('d-none');
+            } finally { btn.disabled=false; }
+        });
+        document.getElementById('logoutBtn').addEventListener('click', logout);
+        document.getElementById('usersBtn').addEventListener('click', async ()=>{
+            usersModal = usersModal || new bootstrap.Modal(document.getElementById('usersModal'));
+            await loadUsers(); usersModal.show();
+        });
+        document.getElementById('createUserForm').addEventListener('submit', async(e)=>{
+            e.preventDefault();
+            try {
+                const res=await api('/api/users',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+                    username:document.getElementById('newUsername').value,
+                    password:document.getElementById('newPassword').value,
+                    role:document.getElementById('newRole').value
+                })});
+                const d=await res.json(); if(!res.ok)throw new Error(d.error);
+                e.target.reset(); await loadUsers(); showUserMessage(d.message);
+            } catch(err){showUserMessage(err.message,'danger');}
+        });
+
+        function attachEventListeners() {
+            // Form inputs
+            Object.keys(loanState.config).forEach(key => {
+                elements[key].addEventListener('input', (e) => {
+                    const raw = e.target.value;
+                    const parsed = raw === '' ? 0 : parseFloat(raw);
+                    const value = Number.isFinite(parsed) ? parsed : 0;
+
+                    // If months count is shrinking and would discard recorded payments, confirm first
+                    if (key === 'totalMonths') {
+                        const newCount = Math.max(0, Math.floor(value));
+                        const wouldLoseData = loanState.payments
+                            .slice(newCount)
+                            .some(p => p && p.paid);
+                        if (wouldLoseData && !confirm(
+                            `Reducing to ${newCount} months will permanently delete payment records for the months beyond that. Continue?`
+                        )) {
+                            e.target.value = loanState.config.totalMonths;
+                            return;
+                        }
+                        loanState.config[key] = newCount;
+                        handleMonthCountChange();
+                    } else {
+                        loanState.config[key] = value;
+                    }
+
+                    updateUI();
+                    debouncedSaveToServer();
+                });
+            });
+
+            elements.resetBtn.addEventListener('click', resetAll);
+            elements.exportBtn.addEventListener('click', exportToCSV);
+        }
+
+        function debouncedSaveToServer() {
+            clearTimeout(saveDebounceTimer);
+            saveDebounceTimer = setTimeout(() => { saveToServer(); }, 400);
+        }
+
+        function handleMonthCountChange() {
+            const count = loanState.config.totalMonths;
+            while (loanState.payments.length < count) {
+                loanState.payments.push({ paid: false, date: null });
+            }
+            if (loanState.payments.length > count) {
+                loanState.payments = loanState.payments.slice(0, count);
+            }
+        }
+
+        function updateUI() {
+            renderConfiguration();
+            calculateAndRenderSummary();
+            renderTable();
+        }
+
+        function renderConfiguration() {
+            Object.keys(loanState.config).forEach(key => {
+                elements[key].value = loanState.config[key];
+            });
+        }
+
+        // Single source of truth for per-month figures, so the summary cards,
+        // the table, and the CSV export can never disagree with each other.
+        function buildSchedule() {
+            const totalMonths = loanState.config.totalMonths;
+            const defaultPay = loanState.config.defaultPayment;
+            const finalPay = loanState.config.finalPayment;
+            const propA = (loanState.config.personAProp || 0) / 100;
+            const propB = (loanState.config.personBProp || 0) / 100;
+            const totalDue = loanState.config.totalDue;
+
+            let runningBalance = totalDue;
+            let totalPaid = 0;
+            let monthsDone = 0;
+            const rows = [];
+
+            for (let i = 0; i < totalMonths; i++) {
+                const amount = (i === totalMonths - 1) ? finalPay : defaultPay;
+                const status = loanState.payments[i] || { paid: false, date: null };
+
+                if (status.paid) {
+                    runningBalance -= amount;
+                    totalPaid += amount;
+                    monthsDone++;
+                }
+
+                rows.push({
+                    month: i + 1,
+                    amount,
+                    amountA: amount * propA,
+                    amountB: amount * propB,
+                    paid: status.paid,
+                    date: status.date,
+                    balanceAfter: Math.max(0, runningBalance)
+                });
+            }
+
+            return {
+                rows,
+                totalPaid,
+                remaining: Math.max(0, totalDue - totalPaid),
+                monthsDone,
+                totalMonths
+            };
+        }
+
+        function checkContributionSplit() {
+            const total = (loanState.config.personAProp || 0) + (loanState.config.personBProp || 0);
+            // Guard against floating point noise (e.g. 50.42 + 49.58 -> 99.99999999999999)
+            const roundedTotal = Math.round(total * 100) / 100;
+            const isValid = Math.abs(roundedTotal - 100) < 0.01;
+            elements.propWarning.style.display = isValid ? 'none' : '';
+            elements.propTotal.textContent = roundedTotal;
+            return isValid;
+        }
+
+        function calculateAndRenderSummary() {
+            checkContributionSplit();
+            const { totalPaid, remaining, monthsDone, totalMonths } = buildSchedule();
+            const progress = totalMonths > 0 ? (monthsDone / totalMonths) * 100 : 0;
+
+            elements.summPaid.textContent = `$${totalPaid.toLocaleString()}`;
+            elements.summRemaining.textContent = `$${remaining.toLocaleString()}`;
+            elements.summMonths.textContent = `${monthsDone} / ${totalMonths}`;
+            elements.summProgress.textContent = `${Math.round(progress)}%`;
+
+            elements.loanProgressBar.style.width = `${progress}%`;
+            elements.loanProgressBar.setAttribute('aria-valuenow', progress);
+            elements.progressBarText.textContent = `${Math.round(progress)}%`;
+
+            updateCharts(totalPaid, remaining, monthsDone, totalMonths);
+        }
+
+        function updateCharts(paid, remaining, monthsDone, totalMonths) {
+            const monthsLeft = totalMonths - monthsDone;
+
+            // Balance Distribution Chart (Bar)
+            if (!balanceChart) {
+                const ctx = elements.balanceChart.getContext('2d');
+                balanceChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Total Due', 'Paid', 'Remaining'],
+                        datasets: [{
+                            label: 'Amount ($)',
+                            data: [paid + remaining, paid, remaining],
+                            backgroundColor: ['#e9ecef', '#0d6efd', '#ffc107'],
+                            borderRadius: 8
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: { y: { beginAtZero: true } }
+                    }
+                });
+            } else {
+                balanceChart.data.datasets[0].data = [paid + remaining, paid, remaining];
+                balanceChart.update();
+            }
+
+            // Status Chart (Doughnut)
+            if (!statusChart) {
+                const ctx = elements.statusChart.getContext('2d');
+                statusChart = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Paid', 'Unpaid'],
+                        datasets: [{
+                            data: [monthsDone, monthsLeft],
+                            backgroundColor: ['#198754', '#dee2e6'],
+                            borderWidth: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '70%',
+                        plugins: { legend: { position: 'bottom' } }
+                    }
+                });
+            } else {
+                statusChart.data.datasets[0].data = [monthsDone, monthsLeft];
+                statusChart.update();
+            }
+        }
+
+        function renderTable() {
+            elements.tableBody.innerHTML = '';
+            const { rows } = buildSchedule();
+
+            rows.forEach((r, i) => {
+                const row = document.createElement('tr');
+                if (r.paid) row.classList.add('status-paid');
+
+                row.innerHTML = `
+                <td class="ps-3 fw-medium">Month ${r.month}</td>
+                <td class="fw-bold">$${r.amount.toFixed(2)}</td>
+                <td class="text-muted small">$${r.amountA.toFixed(2)}</td>
+                <td class="text-muted small">$${r.amountB.toFixed(2)}</td>
+                <td>
+                    <button class="btn btn-sm ${r.paid ? 'btn-success' : 'btn-outline-secondary'} btn-rounded py-1" onclick="togglePayment(${i})">
+                        ${r.paid ? '<i class="bi bi-check2"></i> Paid' : 'Mark Paid'}
+                    </button>
+                </td>
+                <td class="small text-muted">
+                    ${r.paid ? `<input type="date" class="form-control form-control-sm border-0 bg-transparent p-0" value="${r.date || ''}" onchange="updatePaymentDate(${i}, this.value)">` : '-'}
+                </td>
+                <td class="text-end pe-3 fw-bold ${r.balanceAfter <= 0 ? 'text-success' : ''}">
+                    $${r.balanceAfter.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </td>
+            `;
+                elements.tableBody.appendChild(row);
+            });
+        }
+
+        window.togglePayment = async function (index) {
+            if (!loanState.payments[index]) {
+                loanState.payments[index] = { paid: false, date: null };
+            }
+
+            loanState.payments[index].paid = !loanState.payments[index].paid;
+            // Use ISO format (YYYY-MM-DD) for initial date to work with input type="date"
+            loanState.payments[index].date = loanState.payments[index].paid ? new Date().toISOString().split('T')[0] : null;
+
+            updateUI();
+            await saveToServer();
+        };
+
+        window.updatePaymentDate = async function (index, newDate) {
+            if (loanState.payments[index]) {
+                loanState.payments[index].date = newDate;
+                await saveToServer();
+                // Optionally re-render table if you want immediate feedback, 
+                // but since it's just a local input change, it might not be strictly necessary 
+                // unless other parts of UI depend on this specific date string.
+            }
+        };
+
+        async function saveToServer() {
+            try {
+                const res = await api('/api/state', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(loanState)
+                });
+                if (!res.ok) throw new Error(`Server responded ${res.status}`);
+            } catch (err) {
+                console.error('Error saving to server', err);
+                showSaveError();
+            }
+        }
+
+        function showSaveError() {
+            if (!saveErrorToastEl) {
+                saveErrorToastEl = document.createElement('div');
+                saveErrorToastEl.className = 'alert alert-danger position-fixed';
+                saveErrorToastEl.style.cssText = 'bottom:1rem;right:1rem;z-index:1080;box-shadow:0 0.5rem 1rem rgba(0,0,0,0.15);';
+                document.body.appendChild(saveErrorToastEl);
+            }
+            saveErrorToastEl.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i> Could not save — check that the server is running.';
+            saveErrorToastEl.style.display = '';
+            clearTimeout(saveErrorToastEl._hideTimer);
+            saveErrorToastEl._hideTimer = setTimeout(() => {
+                saveErrorToastEl.style.display = 'none';
+            }, 4000);
+        }
+
+        async function loadFromServer() {
+            try {
+                const res = await api('/api/state');
+                const saved = await res.json();
+                if (saved) {
+                    loanState = saved;
+                } else {
+                    // Initial payment array setup
+                    handleMonthCountChange();
+                }
+            } catch (err) {
+                console.error('Error loading from server', err);
+                handleMonthCountChange();
+            }
+        }
+
+        async function resetAll() {
+            if (confirm('Are you sure you want to reset all data? This will clear all payments and configuration from the server.')) {
+                try {
+                    await api('/api/state', { method: 'DELETE' });
+                    location.reload();
+                } catch (err) {
+                    console.error('Error resetting server data', err);
+                }
+            }
+        }
+
+        function exportToCSV() {
+            let csv = 'Month,Amount,Person A,Person B,Status,Date Paid,Balance After\n';
+            const { rows } = buildSchedule();
+
+            rows.forEach(r => {
+                csv += `${r.month},${r.amount.toFixed(2)},${r.amountA.toFixed(2)},${r.amountB.toFixed(2)},${r.paid ? 'Paid' : 'Unpaid'},${r.date || '-'},${r.balanceAfter.toFixed(2)}\n`;
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            link.setAttribute("href", url);
+            link.setAttribute("download", "loan_payment_data.csv");
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // Start
+        init();
+
+    </script>
+
+</body>
+
+</html>
